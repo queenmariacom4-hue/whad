@@ -1,0 +1,785 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: flood-rescue
+    description: Flood monitoring, rescue telemetry, and operational settings
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [flood-rescue]
+      summary: Get command dashboard overview
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Overview with source metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardOverview"
+  /sensors:
+    get:
+      operationId: getSensors
+      tags: [flood-rescue]
+      summary: Get four configured environmental sensor readings
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Sensor readings, including explicit unavailable values
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SensorReading"
+  /telemetry:
+    get:
+      operationId: getTelemetry
+      tags: [flood-rescue]
+      summary: Get chart-ready historical environmental telemetry
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [1h, 6h, 24h, 7d]
+            default: 24h
+      responses:
+        "200":
+          description: Time-series readings with explicit source
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelemetryResponse"
+  /robots:
+    get:
+      operationId: getRobots
+      tags: [flood-rescue]
+      summary: Get rescue robot telemetry
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Robot positions and operational state
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RobotTelemetry"
+  /mqtt/status:
+    get:
+      operationId: getMqttStatus
+      tags: [flood-rescue]
+      summary: Get MQTT broker and telemetry status
+      responses:
+        "200":
+          description: MQTT connection and received telemetry status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MqttStatus"
+  /flood-risk:
+    get:
+      operationId: getFloodRisk
+      tags: [flood-rescue]
+      summary: Get explainable flood risk assessment
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Risk state and contributing factors
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FloodRiskAssessment"
+  /detections:
+    get:
+      operationId: getDetections
+      tags: [flood-rescue]
+      summary: Get AI detection events
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Detection list; live mode is empty until a detector is connected
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AiDetection"
+  /cameras:
+    get:
+      operationId: getCameras
+      tags: [flood-rescue]
+      summary: Get camera monitoring sources and their real connection state
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Camera list; no stream is invented when unavailable
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CameraDevice"
+  /rescue-operations:
+    get:
+      operationId: getRescueOperations
+      tags: [flood-rescue]
+      summary: Get active rescue operation status
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Rescue operation records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RescueOperation"
+  /rescue-operations/{id}/action:
+    post:
+      operationId: updateRescueOperationAction
+      tags: [flood-rescue]
+      summary: Dispatch or complete a demonstration rescue operation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RescueOperationActionPayload"
+      responses:
+        "200":
+          description: Updated operation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RescueOperation"
+        "400":
+          description: Invalid operation action
+        "404":
+          description: Operation not found
+        "409":
+          description: Live operation controls are unavailable
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [flood-rescue]
+      summary: Get alerts and history
+      parameters:
+        - $ref: "#/components/parameters/DataSource"
+      responses:
+        "200":
+          description: Alerts with their source and acknowledgement state
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+  /alerts/{id}/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      tags: [flood-rescue]
+      summary: Acknowledge an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Updated alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "404":
+          description: Alert not found
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [flood-rescue]
+      summary: Get language, source, thresholds, map, and integration settings
+      responses:
+        "200":
+          description: Current system settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemSettings"
+    put:
+      operationId: updateSettings
+      tags: [flood-rescue]
+      summary: Save system settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemSettings"
+        "400":
+          description: Invalid settings
+  /simulation/control:
+    post:
+      operationId: controlSimulation
+      tags: [flood-rescue]
+      summary: Control the labeled demonstration simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SimulationControlInput"
+      responses:
+        "200":
+          description: Current simulation state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationState"
+        "400":
+          description: Invalid simulation action
+        "409":
+          description: Simulation controls are disabled in live data mode
+  /weather:
+    get:
+      operationId: getWeather
+      tags: [flood-rescue]
+      summary: Get current weather from Open-Meteo for valid coordinates
+      parameters:
+        - name: latitude
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: longitude
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+      responses:
+        "200":
+          description: Current weather and provider metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeatherSnapshot"
+        "400":
+          description: Invalid coordinates
+components:
+  parameters:
+    DataSource:
+      name: source
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [simulation, live]
+        default: simulation
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    DataSource:
+      type: string
+      enum: [simulation, live, weather]
+    DeviceConnection:
+      type: string
+      enum: [connected, disconnected]
+    SensorStatus:
+      type: string
+      enum: [normal, warning, critical, disconnected, stale, disabled]
+    SourceMetadata:
+      type: object
+      required: [source, updatedAt, stale, connection]
+      properties:
+        source:
+          $ref: "#/components/schemas/DataSource"
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+        stale:
+          type: boolean
+        connection:
+          $ref: "#/components/schemas/DeviceConnection"
+    DashboardOverview:
+      type: object
+      required: [source, updatedAt, connectedDevices, activeAlerts, operationalRobots, floodRisk]
+      properties:
+        source:
+          $ref: "#/components/schemas/DataSource"
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+        connectedDevices:
+          type: integer
+          minimum: 0
+        activeAlerts:
+          type: integer
+          minimum: 0
+        operationalRobots:
+          type: integer
+          minimum: 0
+        floodRisk:
+          type: string
+          enum: [low, moderate, high, critical, unavailable]
+    SensorReading:
+      type: object
+      required: [id, name, kind, unit, value, status, latitude, longitude, metadata]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [water-level, rainfall, temperature, humidity]
+        unit:
+          type: string
+        value:
+          type: ["number", "null"]
+        status:
+          $ref: "#/components/schemas/SensorStatus"
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        metadata:
+          $ref: "#/components/schemas/SourceMetadata"
+    TelemetryPoint:
+      type: object
+      required: [timestamp, waterLevelCm, rainfallMm, temperatureC, source]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        waterLevelCm:
+          type: ["number", "null"]
+        rainfallMm:
+          type: ["number", "null"]
+        temperatureC:
+          type: ["number", "null"]
+        source:
+          $ref: "#/components/schemas/DataSource"
+    TelemetryResponse:
+      type: object
+      required: [source, range, points]
+      properties:
+        source:
+          $ref: "#/components/schemas/DataSource"
+        range:
+          type: string
+          enum: [1h, 6h, 24h, 7d]
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/TelemetryPoint"
+    RobotTelemetry:
+      type: object
+      required: [id, name, status, batteryPercent, speedMps, headingDeg, latitude, longitude, lastSeen, metadata]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [active, standby, offline, disconnected]
+        batteryPercent:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 100
+        speedMps:
+          type: ["number", "null"]
+          minimum: 0
+        headingDeg:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 360
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        lastSeen:
+          type: ["string", "null"]
+          format: date-time
+        metadata:
+          $ref: "#/components/schemas/SourceMetadata"
+    MqttStatus:
+      type: object
+      required: [state, broker, topic, lastMessageAt, lastTelemetryAt, stale, fieldPaths, receivedMessages, acceptedMessages, rejectedMessages, detail]
+      properties:
+        state:
+          type: string
+          enum: [connecting, connected, reconnecting, disconnected, error]
+        broker:
+          type: string
+        topic:
+          type: string
+        lastMessageAt:
+          type: ["string", "null"]
+          format: date-time
+        lastTelemetryAt:
+          type: ["string", "null"]
+          format: date-time
+        stale:
+          type: boolean
+        fieldPaths:
+          type: array
+          items:
+            type: string
+        receivedMessages:
+          type: integer
+          minimum: 0
+        acceptedMessages:
+          type: integer
+          minimum: 0
+        rejectedMessages:
+          type: integer
+          minimum: 0
+        detail:
+          type: string
+    FloodRiskAssessment:
+      type: object
+      required: [level, score, summary, factors, metadata]
+      properties:
+        level:
+          type: string
+          enum: [low, moderate, high, critical, unavailable]
+        score:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 100
+        summary:
+          type: string
+        factors:
+          type: array
+          items:
+            type: string
+        metadata:
+          $ref: "#/components/schemas/SourceMetadata"
+    AiDetection:
+      type: object
+      required: [id, kind, label, confidence, latitude, longitude, detectedAt, metadata]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [person, suspicious-object]
+        label:
+          type: string
+        confidence:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        detectedAt:
+          type: ["string", "null"]
+          format: date-time
+        metadata:
+          $ref: "#/components/schemas/SourceMetadata"
+    CameraDevice:
+      type: object
+      required: [id, name, status, streamUrl, lastFrameAt, source]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [simulation, connected, disconnected, not-configured]
+        streamUrl:
+          type: ["string", "null"]
+        lastFrameAt:
+          type: ["string", "null"]
+          format: date-time
+        source:
+          $ref: "#/components/schemas/DataSource"
+    RescueOperation:
+      type: object
+      required: [id, title, status, team, description, latitude, longitude, source]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+          enum: [active, staged, complete]
+        team:
+          type: string
+        description:
+          type: string
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        source:
+          $ref: "#/components/schemas/DataSource"
+    RescueOperationActionPayload:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [dispatch, complete]
+    Alert:
+      type: object
+      required: [id, title, description, severity, createdAt, acknowledged, latitude, longitude, source]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [info, warning, critical]
+        createdAt:
+          type: string
+          format: date-time
+        acknowledged:
+          type: boolean
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        source:
+          $ref: "#/components/schemas/DataSource"
+    SensorSlot:
+      type: object
+      required: [id, name, kind, unit, enabled, warningThreshold, criticalThreshold]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum: [water-level, rainfall, temperature, humidity]
+        unit:
+          type: string
+        enabled:
+          type: boolean
+        warningThreshold:
+          type: number
+        criticalThreshold:
+          type: number
+    RiskThresholds:
+      type: object
+      required: [waterLevelCm, rainfallMmPerHour, windSpeedKph]
+      properties:
+        waterLevelCm:
+          type: number
+          minimum: 0
+        rainfallMmPerHour:
+          type: number
+          minimum: 0
+        windSpeedKph:
+          type: number
+          minimum: 0
+    MapSettings:
+      type: object
+      required: [latitude, longitude, zoom]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        zoom:
+          type: integer
+          minimum: 1
+          maximum: 20
+    IntegrationStatus:
+      type: object
+      required: [name, status, detail]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [ready, not-configured, disconnected]
+        detail:
+          type: string
+    SystemSettings:
+      type: object
+      required: [language, dataSource, sensorSlots, thresholds, map, integrations]
+      properties:
+        language:
+          type: string
+          enum: [en, ar]
+        dataSource:
+          type: string
+          enum: [simulation, live]
+        sensorSlots:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/SensorSlot"
+        thresholds:
+          $ref: "#/components/schemas/RiskThresholds"
+        map:
+          $ref: "#/components/schemas/MapSettings"
+        integrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntegrationStatus"
+    SettingsUpdate:
+      type: object
+      required: [language, dataSource, sensorSlots, thresholds, map]
+      properties:
+        language:
+          type: string
+          enum: [en, ar]
+        dataSource:
+          type: string
+          enum: [simulation, live]
+        sensorSlots:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/SensorSlot"
+        thresholds:
+          $ref: "#/components/schemas/RiskThresholds"
+        map:
+          $ref: "#/components/schemas/MapSettings"
+    SimulationControlInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [pause, resume, step, reset, speed-up, slow-down]
+    SimulationState:
+      type: object
+      required: [running, speed, tick, source]
+      properties:
+        running:
+          type: boolean
+        speed:
+          type: integer
+          minimum: 1
+          maximum: 8
+        tick:
+          type: integer
+          minimum: 0
+        source:
+          type: string
+          enum: [simulation]
+    WeatherSnapshot:
+      type: object
+      required: [latitude, longitude, temperatureC, rainfallMm, windSpeedKph, weatherCode, updatedAt, provider, status]
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        temperatureC:
+          type: ["number", "null"]
+        rainfallMm:
+          type: ["number", "null"]
+        windSpeedKph:
+          type: ["number", "null"]
+        weatherCode:
+          type: ["integer", "null"]
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+        provider:
+          type: string
+          enum: [Open-Meteo]
+        status:
+          type: string
+          enum: [fresh, unavailable, stale]
+

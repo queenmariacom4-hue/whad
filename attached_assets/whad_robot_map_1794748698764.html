@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خريطة الروبوت المباشرة</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{--ink:#232d3b;--sand:#c9a05a;--teal:#4a7c78;--paper:#f3f1ec;--alarm:#b5523b;--line:#d9d4c7}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink)}
+.wrap{max-width:900px;margin:0 auto;padding:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.chip{padding:4px 10px;border:1px solid var(--line);background:#fff;font-size:13px}
+.chip.sim{background:#f3e8d2;border-color:var(--sand)}
+.chip.ok{border-color:var(--teal);color:var(--teal)}
+.chip.bad{border-color:var(--alarm);color:var(--alarm)}
+#map{height:62vh;min-height:340px;border:1px solid var(--line)}
+.info{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.cell{background:#fff;border:1px solid var(--line);padding:8px 10px}
+.cell small{display:block;color:#6b7480;font-size:12px}
+.cell b{font-size:16px;direction:ltr;unicode-bidi:plaintext}
+.bot{width:26px;height:26px;transition:transform .4s}
+.bot svg{width:26px;height:26px;filter:drop-shadow(0 0 2px #fff)}
+@media (prefers-reduced-motion:reduce){.bot{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span id="src" class="chip sim">محاكاة</span>
+    <span id="conn" class="chip">غير متصل</span>
+    <span id="age" class="chip">لا توجد بيانات بعد</span>
+  </div>
+  <div id="map"></div>
+  <div class="info">
+    <div class="cell"><small>الروبوت</small><b id="vId">—</b></div>
+    <div class="cell"><small>الحالة</small><b id="vSt">—</b></div>
+    <div class="cell"><small>الإحداثيات</small><b id="vPos">—</b></div>
+    <div class="cell"><small>الاتجاه</small><b id="vHd">—</b></div>
+  </div>
+</div>
+
+<script>window.onerror=function(m){var e=document.getElementById("conn");if(e){e.textContent="خطأ في الصفحة: "+m;e.className="chip bad"}};</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<script>
+/* ===== الإعدادات: غيّري هذه الأسطر فقط ===== */
+const CONFIG = {
+  DEMO: false,                                   // true = بث تجريبي، false = اتصال حقيقي
+  BROKER_URL: "wss://broker.hivemq.com:8884/mqtt",
+  USERNAME: "",                                 // مستخدم للقراءة فقط
+  PASSWORD: "",
+  TOPIC: "taif-whad-k7m2/telemetry/robot/#",
+  CENTER: [21.2748, 40.4232],                   // الطائف
+  STALE_SECONDS: 30                             // بعدها تظهر "بيانات قديمة"
+};
+/* ========================================== */
+
+const $ = id => document.getElementById(id);
+const map = L.map("map").setView(CONFIG.CENTER, 15);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  {maxZoom: 19, attribution: "Tiles © Esri"}).addTo(map);
+
+const botSvg = c => `<svg viewBox="0 0 24 24"><path d="M12 2 20 21 12 17 4 21Z" fill="${c}" stroke="#fff" stroke-width="1.5"/></svg>`;
+const icon = L.divIcon({className: "", html: '<div class="bot" id="bot"></div>', iconSize: [26, 26], iconAnchor: [13, 13]});
+let marker = null, trail = L.polyline([], {color: "#4a7c78", weight: 3}).addTo(map);
+let last = null, lastTs = 0, heading = 0, lastMsgTime = 0;
+const ALARM = ["alarm", "warning", "danger", "emergency", "error"];
+
+function bearing(a, b) {
+  const r = Math.PI / 180, dl = (b[1] - a[1]) * r;
+  const y = Math.sin(dl) * Math.cos(b[0] * r);
+  const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
+function handle(d) {
+  const m = d && d.measurements;
+  if (!m || typeof m.latitude !== "number" || typeof m.longitude !== "number") return; // إحداثيات null: نتجاهل
+  const p = [m.latitude, m.longitude];
+  if (last && (last[0] !== p[0] || last[1] !== p[1]) && map.distance(last, p) > 1) heading = bearing(last, p);
+  last = p; lastMsgTime = Date.now();
+  if (!CONFIG.DEMO) setConn("متصل، يستقبل البيانات", "ok");
+  const status = (m.robot_status || "—").toString();
+  const alarm = ALARM.includes(status.toLowerCase());
+
+  if (!marker) { marker = L.marker(p, {icon}).addTo(map); map.setView(p, 16); }
+  marker.setLatLng(p);
+  const el = $("bot");
+  if (el) { el.innerHTML = botSvg(alarm ? "#b5523b" : "#232d3b"); el.style.transform = `rotate(${heading}deg)`; }
+  trail.addLatLng(p);
+  trail.setStyle({color: alarm ? "#b5523b" : "#4a7c78"});
+
+  $("vId").textContent = d.device_id || "—";
+  $("vSt").textContent = status;
+  $("vPos").textContent = p[0].toFixed(5) + ", " + p[1].toFixed(5);
+  $("vHd").textContent = Math.round(heading) + "°";
+  const sim = d.source !== "real_hardware";
+  $("src").textContent = sim ? "محاكاة" : "بيانات حقيقية";
+  $("src").className = "chip " + (sim ? "sim" : "ok");
+}
+
+setInterval(() => {
+  if (!lastMsgTime) return;
+  const s = Math.round((Date.now() - lastMsgTime) / 1000);
+  $("age").textContent = s > CONFIG.STALE_SECONDS ? "بيانات قديمة منذ " + s + " ثانية" : "آخر تحديث منذ " + s + " ثانية";
+  $("age").className = "chip " + (s > CONFIG.STALE_SECONDS ? "bad" : "ok");
+}, 1000);
+
+function setConn(t, cls) { $("conn").textContent = t; $("conn").className = "chip " + cls; }
+
+if (CONFIG.DEMO) {
+  setConn("وضع تجريبي", "sim");
+  let t = 0;
+  setInterval(() => {
+    t += 0.12;
+    handle({
+      device_id: "robot01", source: "simulation",
+      measurements: {
+        latitude: CONFIG.CENTER[0] + 0.0030 * Math.sin(t),
+        longitude: CONFIG.CENTER[1] + 0.0040 * Math.sin(t * 2) ,
+        robot_status: Math.sin(t) > 0.92 ? "alarm" : "moving"
+      }
+    });
+  }, 1000);
+} else {
+  if (typeof mqtt === "undefined") {
+    setConn("تعذر تحميل مكتبة MQTT (تأكدي من الإنترنت)", "bad");
+  } else {
+    setConn("جارٍ الاتصال...", "sim");
+    const c = mqtt.connect(CONFIG.BROKER_URL, {username: CONFIG.USERNAME || undefined, password: CONFIG.PASSWORD || undefined, reconnectPeriod: 3000});
+    c.on("connect", () => { setConn("متصل، بانتظار أول رسالة", "ok"); c.subscribe(CONFIG.TOPIC); });
+    c.on("reconnect", () => setConn("جارٍ إعادة الاتصال", "bad"));
+    c.on("error", e => setConn("خطأ في الاتصال: " + (e && e.message ? e.message : ""), "bad"));
+    c.on("offline", () => setConn("غير متصل", "bad"));
+    c.on("message", (_, buf) => { try { handle(JSON.parse(buf.toString())); } catch (e) { /* رسالة غير صالحة */ } });
+  }
+}
+</script>
+</body>
+</html>

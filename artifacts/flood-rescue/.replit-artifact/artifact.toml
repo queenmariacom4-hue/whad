@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Flood Rescue Command"
+description = "A bilingual English and Arabic flood-monitoring and amphibious rescue dashboard with a clear demo/live data boundary, validated environmental and robot telemetry, an interactive location map, risk assessment, AI detection demonstrations, alerts, and configuration for future hardware integrations."
+version = "1.0.0"
+id = "artifacts/flood-rescue"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22190
+
+[services.development]
+run = "pnpm --filter @workspace/flood-rescue run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/flood-rescue", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/flood-rescue/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22190"
+BASE_PATH = "/"

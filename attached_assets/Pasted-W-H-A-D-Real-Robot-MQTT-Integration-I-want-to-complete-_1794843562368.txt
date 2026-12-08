@@ -1,0 +1,120 @@
+W.H.A.D – Real Robot MQTT Integration
+
+I want to complete the real-time robot integration in my existing W.H.A.D Flood Rescue Command application.
+
+1. MQTT Configuration
+
+Broker URL:
+wss://broker.hivemq.com:8884/mqtt
+
+Protocol: MQTT over WebSockets (WSS)
+
+Topic:
+taif-whad-k7m2/telemetry/robot/#
+
+Username: None
+Password: None
+DEMO: false
+
+2. Live Robot Map
+
+Integrate the existing whad_robot_map.html functionality into the current Live Map page.
+
+The map must:
+
+• Connect to the MQTT broker.
+• Subscribe to the specified topic.
+• Receive and parse incoming telemetry messages.
+• Update the robot’s GPS marker in real time.
+• Display latitude and longitude.
+• Display robot heading and movement direction.
+• Draw the robot movement trail.
+• Display robot status.
+• Show MQTT connection status.
+• Detect stale telemetry when no updates arrive for 30 seconds.
+• Clearly distinguish real hardware data from simulated data.
+
+3. Expected Telemetry Structure
+
+The existing HTML map expects a JSON structure similar to:
+
+{
+“device_id”: “robot01”,
+“source”: “real_hardware”,
+“measurements”: {
+“latitude”: 21.2748,
+“longitude”: 40.4232,
+“robot_status”: “moving”
+}
+}
+
+IMPORTANT: This is an example, not confirmed hardware telemetry.
+
+Inspect the actual incoming MQTT payloads and existing W.H.A.D telemetry schema before implementing any mapping.
+
+If the actual structure differs, create a safe adapter to map the real fields into the map.
+
+4. Sensor Integration
+
+Where actual fields are available, support:
+
+• Water level
+• Turbidity
+• Temperature
+• pH
+• Soil moisture
+• Tilt angle
+• Obstacle distance
+• Robot speed
+• Battery level
+• GPS coordinates
+• Robot status
+
+Never generate fake readings or replace missing values with invented numbers.
+
+5. Dashboard Integration
+
+Keep the existing W.H.A.D interface and sidebar.
+
+Make sure the Live Map, Robot Measurements, Flood Risk Assessment, AI Monitoring, Camera Monitoring, and Rescue Operations remain functional.
+
+Avoid duplicating MQTT connections unnecessarily. Reuse the existing backend telemetry service if available.
+
+6. Reliability and Security
+
+• Handle MQTT disconnections and automatic reconnection.
+• Validate incoming JSON.
+• Ignore invalid or missing GPS coordinates.
+• Display unavailable values when readings are missing.
+• Do not expose credentials in frontend code.
+• Clearly indicate when the connection is established but no telemetry has arrived.
+• Do not claim successful real-hardware testing without actual incoming messages.
+
+IMPORTANT:
+The HiveMQ public broker is being used without authentication. Do not publish sensitive information or private credentials to it.
+
+7. Testing
+
+Test:
+
+1. MQTT connection.
+2. Topic subscription.
+3. Incoming message parsing.
+4. GPS marker updates.
+5. Movement trail.
+6. Connection loss and recovery.
+7. Stale-data detection.
+8. Desktop and mobile layouts.
+
+First inspect the existing application and report any incompatibilities. Implement the integration without removing existing features.
+
+Do not publish or deploy until I approve the final changes.
+
+At the end, provide:
+
+• Files changed.
+• MQTT connection status.
+• Actual telemetry fields detected.
+• Missing configuration.
+• Test results.
+• Any remaining hardware integration requirements

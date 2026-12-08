@@ -1,0 +1,113 @@
+DATA VALIDATION AND RELIABILITY
+
+This is mandatory.
+
+Validate all incoming values.
+
+Examples:
+
+• Latitude must be between -90 and 90.
+• Longitude must be between -180 and 180.
+• Battery must be between 0 and 100.
+• Sensor readings must have valid types and units.
+• Timestamps must be valid.
+• Confidence must be between 0 and 1 or consistently represented as a percentage.
+• Missing values must remain unavailable.
+
+Do not silently convert missing values to zero.
+
+Do not display simulated values as actual hardware measurements.
+
+Show the source and timestamp for every important measurement.
+
+==================================================
+18. README AND FUTURE INTEGRATION DOCUMENTATION
+
+Create an updated README in English and Arabic.
+
+Explain:
+
+1. Project architecture.
+2. Frontend structure.
+3. Backend structure.
+4. Four environmental sensors.
+5. ESP32 integration.
+6. MQTT communication.
+7. WebSocket communication.
+8. CoppeliaSim integration.
+9. Python ZMQ integration.
+10. YOLOv8 integration.
+11. Weather API integration.
+12. How to switch from simulation to real telemetry.
+13. How to configure thresholds.
+14. How to add or replace a sensor.
+15. How to configure GPS and map locations.
+
+Include example API payloads and connection instructions.
+
+==================================================
+19. FINAL IMPLEMENTATION CHECKLIST
+
+Before declaring the work complete, verify:
+
+[ ] W.H.A.D branding replaces FRC everywhere.
+
+[ ] Arabic is the default language.
+
+[ ] Complete Arabic RTL interface works.
+
+[ ] Complete English LTR interface works.
+
+[ ] All navigation links work.
+
+[ ] Exactly four initial environmental sensor slots exist.
+
+[ ] Weather API returns real weather data.
+
+[ ] Sensor data is validated.
+
+[ ] Missing readings show unavailable.
+
+[ ] Robot telemetry page works.
+
+[ ] Live map is interactive.
+
+[ ] Taif is the default demonstration location.
+
+[ ] Person and suspicious-object markers are distinguishable.
+
+[ ] Flood risk assessment explains its score.
+
+[ ] Thresholds are shared across pages.
+
+[ ] AI detection integration point exists.
+
+[ ] Camera integration point exists.
+
+[ ] Rescue mission management works.
+
+[ ] Alerts are synchronized.
+
+[ ] Simulation controls work.
+
+[ ] Simulated and real data are clearly separated.
+
+[ ] Backend APIs are ready for hardware integration.
+
+[ ] README is updated in both languages.
+
+[ ] No existing working feature has been unnecessarily removed.
+
+[ ] No fake live hardware or camera connection is displayed.
+
+FINAL INSTRUCTION:
+
+Implement these improvements in the existing project.
+
+Do not simply describe the changes or create a design mockup.
+
+Modify the actual application code, test every page, fix errors, and ensure the application runs successfully on Replit.
+
+Work systematically and preserve the existing project architecture wherever possible.
+
+The final result must be a functional, bilingual W.H.A.D flood rescue dashboard, ready for demonstration and future hardware integration.
